@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Container } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -14,6 +14,7 @@ import AdminDashboardPage from './pages/admin/DashboardPage';
 import AdminMoviesPage from './pages/admin/MoviesPage';
 import AdminBookingsPage from './pages/admin/BookingsPage';
 import AdminUsersPage from './pages/admin/UsersPage';
+import MovieCreatePage from './pages/admin/MovieCreatePage';
 
 // Components
 import Header from './components/Header';
@@ -22,21 +23,21 @@ import PrivateRoute from './components/PrivateRoute';
 import AdminRoute from './components/AdminRoute';
 
 // Actions
-import { getUserDetails } from './redux/actions/userActions';
+import { checkAuthStatus } from './redux/actions/userActions';
 
 function App() {
   const dispatch = useDispatch();
-  const userLogin = useSelector((state) => state.userLogin);
-  const { userInfo } = userLogin;
+  const location = useLocation();
+  // userInfo is not used in this component, but we keep the selector for potential future use
+  useSelector((state) => state.userLogin);
 
   useEffect(() => {
-    if (userInfo) {
-      dispatch(getUserDetails());
-    }
-  }, [dispatch, userInfo]);
+    // Check authentication status on initial load and when location changes
+    dispatch(checkAuthStatus());
+  }, [dispatch, location.pathname]);
 
   return (
-    <Router>
+    <>
       <Header />
       <main className='py-3'>
         <Container>
@@ -75,6 +76,14 @@ function App() {
               }
             />
             <Route
+              path='/admin/movies/create'
+              element={
+                <AdminRoute>
+                  <MovieCreatePage />
+                </AdminRoute>
+              }
+            />
+            <Route
               path='/admin/bookings'
               element={
                 <AdminRoute>
@@ -94,7 +103,7 @@ function App() {
         </Container>
       </main>
       <Footer />
-    </Router>
+    </>
   );
 }
 

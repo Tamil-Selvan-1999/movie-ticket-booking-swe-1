@@ -69,14 +69,15 @@ const MoviesPage = () => {
   if (error) return <Message severity="error">{error}</Message>;
 
   return (
-    <Box sx={{ p: isMobile ? 2 : 4 }}>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
-          Movie Management
+    <Box sx={{ p: isMobile ? 1 : 3 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Typography variant='h4' component='h1'>
+          <MovieIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
+          Movies Management
         </Typography>
-        <Button 
-          variant="contained" 
-          color="primary" 
+        <Button
+          variant='contained'
+          color='primary'
           startIcon={<AddIcon />}
           onClick={() => navigate('/admin/movies/create')}
         >

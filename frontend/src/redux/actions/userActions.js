@@ -1,4 +1,5 @@
-import axios from 'axios';
+import jwtDecode from 'jwt-decode';
+import api from '../../utils/axios';
 import {
   USER_LOGIN_REQUEST,
   USER_LOGIN_SUCCESS,
@@ -11,63 +12,119 @@ import {
   USER_DETAILS_SUCCESS,
   USER_DETAILS_FAIL,
 } from '../constants/userConstants';
-import api from '../../utils/axios';
 
-// Login action
+// Login action with token expiration handling
 export const login = (email, password) => async (dispatch) => {
   try {
     dispatch({ type: USER_LOGIN_REQUEST });
 
-    const config = {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    };
+    const { data } = await api.post('/auth/login', { email, password });
 
-    const { data } = await axios.post(
-      '/api/auth/login',
-      { email, password },
-      config
-    );
+    // Decode token to check expiration
+    const decodedToken = jwtDecode(data.token);
+    const userData = {
+      ...data,
+      tokenExpiration: decodedToken.exp * 1000, // Convert to milliseconds
+    };
 
     dispatch({
       type: USER_LOGIN_SUCCESS,
-      payload: data,
+      payload: userData,
     });
 
-    localStorage.setItem('userInfo', JSON.stringify(data));
+    localStorage.setItem('userInfo', JSON.stringify(userData));
+    return userData;
   } catch (error) {
     dispatch({
       type: USER_LOGIN_FAIL,
-      payload:
-        error.response && error.response.data.message
-          ? error.response.data.message
-          : error.message,
+      payload: error.response?.data?.message || error.message,
     });
+    throw error;
+  }
+};
+
+// Check authentication status
+export const checkAuthStatus = () => async (dispatch, getState) => {
+  try {
+    const { userLogin: { userInfo } } = getState();
+    const userInfoFromStorage = JSON.parse(localStorage.getItem('userInfo'));
+
+    if (!userInfoFromStorage?.token) {
+      return { isAuthenticated: false };
+    }
+
+    // Check if token is expired
+    const currentTime = Date.now();
+    if (userInfoFromStorage.tokenExpiration < currentTime) {
+      dispatch(logout());
+      return { isAuthenticated: false };
+    }
+
+    // If we have a valid token but no user info in Redux, fetch it
+    if (!userInfo && userInfoFromStorage.token) {
+      await dispatch(getUserDetails());
+    }
+
+    return { isAuthenticated: true };
+  } catch (error) {
+    console.error('Auth check failed:', error);
+    dispatch(logout());
+    return { isAuthenticated: false };
   }
 };
 
 // Get user details (profile)
-export const getUserDetails = () => async (dispatch) => {
+export const getUserDetails = () => async (dispatch, getState) => {
   try {
     dispatch({ type: USER_DETAILS_REQUEST });
+
     const { data } = await api.get('/auth/profile');
-    dispatch({ type: USER_DETAILS_SUCCESS, payload: data });
+    
+    // Update the stored user info with fresh data
+    const userInfo = JSON.parse(localStorage.getItem('userInfo'));
+    if (userInfo) {
+      localStorage.setItem('userInfo', JSON.stringify({
+        ...userInfo,
+        ...data
+      }));
+    }
+    
+    dispatch({ 
+      type: USER_DETAILS_SUCCESS, 
+      payload: data 
+    });
+    
+    return data;
   } catch (error) {
     dispatch({
       type: USER_DETAILS_FAIL,
-      payload:
-        error.response && error.response.data.message
-          ? error.response.data.message
-          : error.message,
+      payload: error.response?.data?.message || error.message,
     });
+    
+    // If we get a 401, it means the token is invalid
+    if (error.response?.status === 401) {
+      dispatch(logout());
+    }
+    
+    throw error;
   }
 };
 
 // Logout action
 export const logout = () => (dispatch) => {
+  // Clear all authentication related data
   localStorage.removeItem('userInfo');
+  // Clear any other auth-related items if they exist
+  ['token', 'user', 'tokenExpiration'].forEach(item => {
+    localStorage.removeItem(item);
+  });
+  
   dispatch({ type: USER_LOGOUT });
+  
+  // Optional: Redirect to login page if not already there
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
 };
 
 // Register action
@@ -83,8 +140,8 @@ export const register = (username, email, password, confirmPassword) => async (
       },
     };
 
-    const { data } = await axios.post(
-      '/api/auth/register',
+    const { data } = await api.post(
+      '/auth/register',
       { username, email, password, confirmPassword },
       config
     );

@@ -1,12 +1,32 @@
-import React from 'react';
-import { Navigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
+import { checkAuthStatus } from '../redux/actions/userActions';
 
 const PrivateRoute = ({ children }) => {
-  const userLogin = useSelector((state) => state.userLogin);
-  const { userInfo } = userLogin;
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const dispatch = useDispatch();
+  const location = useLocation();
+  const { userInfo } = useSelector((state) => state.userLogin);
 
-  return userInfo ? children : <Navigate to="/login" />;
+  useEffect(() => {
+    const verifyAuth = async () => {
+      await dispatch(checkAuthStatus());
+      setIsCheckingAuth(false);
+    };
+    
+    verifyAuth();
+  }, [dispatch]);
+
+  if (isCheckingAuth) {
+    return <div>Loading...</div>; // Consider using a proper loading spinner
+  }
+
+  if (!userInfo) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return children;
 };
 
 export default PrivateRoute;
